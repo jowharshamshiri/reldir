@@ -20,15 +20,6 @@ path = "src/lib.rs"
 name = "reldir"
 path = "src/main.rs"
 
-# `cargo binstall reldir` installs the binary a release built for the target.
-[package.metadata.binstall]
-pkg-url = "{ repo }/releases/download/v{ version }/reldir-v{ version }-{ target }{ archive-suffix }"
-bin-dir = "{ bin }{ binary-ext }"
-pkg-fmt = "tgz"
-
-[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
-pkg-fmt = "zip"
-
 [features]
 default = ["parquet"]
 # Writing Parquet, by `export`.

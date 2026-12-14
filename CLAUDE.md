@@ -17,7 +17,7 @@ Every change to inference, the SQL write path, referential actions or row render
 
 - `docs/` follows Diátaxis: one tutorial, how-to guides titled "How to …", reference, and explanation. Each page keeps to one mode and links to the others; `docs/index.md` lists them by mode.
 - The docs describe reldir as it is now. They carry no history, no "previously" or "no longer", and no roadmap.
-- `docs/install.md` names only what installs today. Check GitHub Releases, crates.io, PyPI and npm before changing it.
+- `docs/install.md` names only what installs today. Check what releases.bahramj.com publishes for reldir (its manifest, https://releases.bahramj.com/reldir/manifest), crates.io, PyPI and npm before changing it.
 
 ## Work tracking
 

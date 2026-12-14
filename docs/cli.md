@@ -424,6 +424,7 @@ reldir mcp                                          # serve the database over MC
 reldir docs [TOPIC]                                 # this documentation; needs no database
 reldir protocol schema                              # the machine protocol's JSON Schema
 reldir completions bash|zsh|fish|elvish|powershell
+reldir --build-info                                 # what this program is, as one line of JSON
 ```
 
 `init` on a folder that already holds data needs `--adopt`; `--ignore` adds a
@@ -433,6 +434,12 @@ patterns; `--track-provenance` keeps history under version control with the rows
 [Git integration]({{ site.baseurl }}/git#what-git-versions)). See
 [MCP]({{ site.baseurl }}/mcp) for `mcp` and
 [Machine protocol]({{ site.baseurl }}/protocol) for `protocol schema`.
+
+`--build-info`, given alone, prints the program, its version, the commit it
+was built from and the release line it was published on, as one line of JSON:
+`{"program":"reldir","version":"1.0.0","commit":"<40 hexadecimal digits>","release":{"channel":"release","registry":"https://releases.bahramj.com","environment":"prod"}}`.
+`commit` is null for a build of a tree with changes nobody committed, and
+`release` is null for any build but a published release's.
 
 ## Output and exit statuses
 
