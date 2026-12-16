@@ -232,14 +232,18 @@ They are derived, belong to one clone, or exist only briefly. After a
 the first revision. A `--readonly` command writes nothing, so until then the
 clone reads as `VALID_UNRECORDED`.
 
-A clone is told from a database that lost its history by what reldir leaves
-wherever it has kept history: `.db/transactions/`, any file under
-`.db/objects/` or `.db/history/`, and a mirror that names a recorded revision.
-A `.db/` with none of them begins its history; one with any of them and its
-history gone is refused, naming what is missing, and begins a new history only
-when asked ([When history does not verify](recover.md#when-history-does-not-verify)).
-
 `reldir init --track-provenance` versions history as well: `objects/pack/`,
 `history/heads/`, `history/refs/` and `history/quarantine/`. Packs and heads
 are named by their content, so the histories of two branches merge in git
-without conflict, and a clone carries a history it can verify.
+without conflict, and a clone carries a history it can verify. Git keeps no
+empty directory, so a clone lacks every history directory that held nothing,
+such as `history/refs/snapshots/` before any snapshot: it reads as empty, and
+the first command that may write makes it.
+
+A clone is told from a database that lost its history by what reldir leaves
+wherever it has kept history: `.db/transactions/`, a mirror that names a
+recorded revision, and, unless `.db/.gitignore` is the one
+`--track-provenance` writes, any file under `.db/objects/` or `.db/history/`.
+A `.db/` with none of them is a clone; one with any of them and part of its
+history gone is refused, naming what is missing, and begins a new history only
+when asked ([When history does not verify](recover.md#when-history-does-not-verify)).

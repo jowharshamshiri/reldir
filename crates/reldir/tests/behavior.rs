@@ -586,6 +586,80 @@ fn test3014_a_git_clone_keeps_history_from_its_first_command_and_lost_history_is
     assert_eq!(ok(source, &["check", "--deep"])["data"]["valid"], true);
 }
 
+#[test]
+fn test3015_a_git_clone_of_versioned_history_reads_the_folders_git_left_out_as_empty() {
+    let origin = blog();
+    let source = origin.path();
+    ok(source, &["init", "--adopt", "--track-provenance"]);
+    // A lineage set aside with no head, as a new lineage begun after the
+    // heads were lost leaves it: its `heads/` is empty.
+    fs::remove_dir_all(source.join(".db/history/heads")).unwrap();
+    ok(
+        source,
+        &["--allow-destructive", "recover", "--history", "new-lineage"],
+    );
+    git_ok(source, &["init", "-q"]);
+    git_ok(source, &["add", "-A"]);
+    git_ok(source, &["commit", "-q", "-m", "rows"]);
+    let clones = tempfile::tempdir().unwrap();
+    let clone = |name: &str| -> PathBuf {
+        git_ok(
+            clones.path(),
+            &["clone", "-q", source.to_str().unwrap(), name],
+        );
+        let root = clones.path().join(name);
+        let quarantined: Vec<PathBuf> = fs::read_dir(root.join(".db/history/quarantine"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        assert_eq!(quarantined.len(), 1, "{quarantined:?}");
+        for left_out in [
+            root.join(".db/history/refs"),
+            quarantined[0].join("heads"),
+            root.join(".db/transactions"),
+        ] {
+            assert!(
+                !left_out.exists(),
+                "git keeps no empty directory: {}",
+                left_out.display()
+            );
+        }
+        root
+    };
+
+    let reader = clone("reader");
+    let before = everything(&reader);
+    let listed = ok(&reader, &["--readonly", "snapshot", "list"]);
+    assert_eq!(listed["records"], json!([]), "{listed:#}");
+    assert_eq!(
+        everything(&reader),
+        before,
+        "a read-only read writes nothing"
+    );
+    assert!(!reader.join(".db/history/refs").exists());
+    let listed = ok(&reader, &["snapshot", "list"]);
+    assert_eq!(listed["records"], json!([]), "{listed:#}");
+    assert!(reader.join(".db/history/refs/snapshots").is_dir());
+
+    let collector = clone("collector");
+    ok(&collector, &["gc"]);
+    assert_eq!(ok(&collector, &["check", "--deep"])["data"]["valid"], true);
+    let log = ok(&collector, &["log"]);
+    assert_eq!(log["records"].as_array().unwrap().len(), 1, "{log:#}");
+
+    // Where reldir has worked, a history directory that is gone was lost.
+    fs::remove_dir_all(reader.join(".db/history/refs")).unwrap();
+    let (lost, exit) = run(&reader, &["snapshot", "list"]);
+    assert_eq!(exit, 6, "{lost:#}");
+    assert!(
+        lost["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("refs/snapshots"),
+        "{lost:#}"
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Validation: the whole of JSON Schema, and what it cannot say
 

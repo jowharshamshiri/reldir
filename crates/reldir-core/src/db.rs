@@ -443,9 +443,10 @@ impl Database {
                 if rebuilt {
                     events.push(Event::MirrorRebuilt);
                 }
-                // A clone whose history is not versioned keeps it from here:
-                // the state it is observed in is its first revision.
-                if History::never_kept(&root, &mirror)? {
+                // A clone is made whole here: the history directories version
+                // control left out are made, and when no history came with it,
+                // the state it is observed in becomes its first revision.
+                if History::checked_out(&root, &mirror)? {
                     History::begin(&root)?;
                 }
                 (mirror, Box::new(Disk))
@@ -1746,19 +1747,19 @@ pub struct GarbageReport {
 }
 
 /// Open history and judge its heads, without failing the open: history that
-/// cannot be read is a fault reported with everything else. A copy that never
-/// kept history, read without the writer lock, has none yet: nothing is
-/// recorded until a command that may write begins it.
+/// cannot be read is a fault reported with everything else. A clone read
+/// without the writer lock is read as version control brought it: a history
+/// directory it lacks is empty, and nothing is recorded until a command that
+/// may write makes it whole.
 fn load_history(root: &Path, catalog: &Catalog) -> (Option<History>, Head) {
-    let history = match History::open(root) {
+    let opened = match History::checked_out(root, &catalog.mirror) {
+        Ok(true) => History::open_checked_out(root),
+        Ok(false) => History::open(root),
+        Err(error) => Err(error),
+    };
+    let history = match opened {
         Ok(history) => history,
-        Err(error) => {
-            return match History::never_kept(root, &catalog.mirror) {
-                Ok(true) => (None, Head::Empty),
-                Ok(false) => (None, Head::Degraded(Box::new(error))),
-                Err(judging) => (None, Head::Degraded(Box::new(judging))),
-            };
-        }
+        Err(error) => return (None, Head::Degraded(Box::new(error))),
     };
     if let Err(error) = history.verify_heads() {
         return (Some(history), Head::Degraded(Box::new(error)));

@@ -39,7 +39,7 @@ pub fn validate_name(name: &str) -> Result<()> {
 /// Every snapshot, by name.
 pub fn list(database: &Database) -> Result<Vec<(String, SnapshotRef)>> {
     let history = database.history()?;
-    crate::store::refs::list_snapshots(&Disk, &history.layout().snapshot_refs())
+    crate::store::refs::list_snapshots(history.source(), &history.layout().snapshot_refs())
         .map_err(history::store_error)
 }
 
@@ -47,9 +47,13 @@ pub fn exists(database: &Database, name: &str) -> Result<bool> {
     validate_name(name)?;
     let history = database.history()?;
     Ok(
-        crate::store::refs::read_snapshot(&Disk, &history.layout().snapshot_refs(), name)
-            .map_err(history::store_error)?
-            .is_some(),
+        crate::store::refs::read_snapshot(
+            history.source(),
+            &history.layout().snapshot_refs(),
+            name,
+        )
+        .map_err(history::store_error)?
+        .is_some(),
     )
 }
 
@@ -161,16 +165,19 @@ fn invalid_files(database: &Database) -> Result<Vec<(String, Vec<u8>)>> {
 pub fn restore(database: &Database, name: &str) -> Result<Restore> {
     validate_name(name)?;
     let history = database.history()?;
-    let snapshot =
-        crate::store::refs::read_snapshot(&Disk, &history.layout().snapshot_refs(), name)
-            .map_err(history::store_error)?
-            .ok_or_else(|| {
-                DbError::new(
-                    Code::UNKNOWN_SNAPSHOT,
-                    format!("there is no snapshot {name:?}"),
-                )
-                .with_help("`reldir snapshot list` lists them")
-            })?;
+    let snapshot = crate::store::refs::read_snapshot(
+        history.source(),
+        &history.layout().snapshot_refs(),
+        name,
+    )
+    .map_err(history::store_error)?
+    .ok_or_else(|| {
+        DbError::new(
+            Code::UNKNOWN_SNAPSHOT,
+            format!("there is no snapshot {name:?}"),
+        )
+        .with_help("`reldir snapshot list` lists them")
+    })?;
     let mut wanted: BTreeMap<String, Id> = BTreeMap::new();
     for entry in history.entries(&snapshot.tree)? {
         wanted.insert(entry.path, entry.blob);

@@ -23,7 +23,10 @@ use crate::{
     catalog::Catalog,
     code::Code,
     diagnostic::{DbError, Diagnostic, Result},
-    engine::{fs::Disk, journal},
+    engine::{
+        fs::{Disk, Source},
+        journal,
+    },
     store::{
         self, Hash256, Id, Layout, ObjectKind, dag,
         error::StoreError,
@@ -43,6 +46,57 @@ use std::{
 /// The filesystem history is read through. A unit value, so a store over it
 /// can live as long as the database that holds it.
 static DISK: Disk = Disk;
+
+/// The history of a checkout as a reader that may not write sees it
+/// ([`History::open_checked_out`]).
+static CHECKED_OUT: CheckedOut = CheckedOut;
+
+/// The disk, where a history directory that is not there lists as empty:
+/// version control left it out because it held nothing. Only the directories
+/// a healthy database can hold empty are read so -- the packs before anything
+/// is recorded, the heads before a revision is, and the snapshots before one
+/// is made -- and only when the directory itself is gone, not when a listing
+/// meets an entry removed under it.
+struct CheckedOut;
+
+impl CheckedOut {
+    fn left_out(path: &Path) -> bool {
+        [
+            Path::new(".db/objects/pack"),
+            Path::new(".db/history/heads"),
+            Path::new(".db/history/refs/snapshots"),
+        ]
+        .iter()
+        .any(|directory| path.ends_with(directory))
+            && matches!(
+                std::fs::symlink_metadata(path),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound
+            )
+    }
+}
+
+impl Source for CheckedOut {
+    fn metadata(&self, path: &Path) -> std::io::Result<crate::engine::fs::Meta> {
+        DISK.metadata(path)
+    }
+
+    fn read_dir(&self, path: &Path) -> std::io::Result<Vec<crate::engine::fs::Entry>> {
+        match DISK.read_dir(path) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound && Self::left_out(path) => {
+                Ok(vec![])
+            }
+            listed => listed,
+        }
+    }
+
+    fn read(&self, path: &Path) -> std::io::Result<Vec<u8>> {
+        DISK.read(path)
+    }
+
+    fn read_at(&self, path: &Path, offset: u64, len: usize) -> std::io::Result<Vec<u8>> {
+        DISK.read_at(path, offset, len)
+    }
+}
 
 /// A store failure, as the error a command reports.
 pub fn store_error(error: StoreError) -> DbError {
@@ -143,6 +197,7 @@ pub struct Imported<'a> {
 /// History as the head heads it.
 pub struct History {
     layout: Layout,
+    source: &'static dyn Source,
     store: Store<'static>,
     heads: Vec<Id>,
 }
@@ -151,11 +206,24 @@ impl History {
     /// Open the history under `root`. Every history directory must exist: a
     /// missing one is reported, never read as "nothing recorded".
     pub fn open(root: &Path) -> Result<Self> {
+        Self::open_through(root, &DISK)
+    }
+
+    /// Open the history of a `.db/` as version control brought it
+    /// ([`History::checked_out`]), for a reader that may not write: a history
+    /// directory it lacks held nothing when it was committed, and reads as
+    /// empty.
+    pub fn open_checked_out(root: &Path) -> Result<Self> {
+        Self::open_through(root, &CHECKED_OUT)
+    }
+
+    fn open_through(root: &Path, source: &'static dyn Source) -> Result<Self> {
         let layout = Layout::new(root);
-        let store = Store::open(&DISK, &layout.objects()).map_err(store_error)?;
-        let heads = Heads::list(&DISK, &layout.heads()).map_err(store_error)?;
+        let store = Store::open(source, &layout.objects()).map_err(store_error)?;
+        let heads = Heads::list(source, &layout.heads()).map_err(store_error)?;
         Ok(Self {
             layout,
+            source,
             store,
             heads,
         })
@@ -166,46 +234,79 @@ impl History {
         Layout::new(root).init(&DISK).map_err(store_error)
     }
 
-    /// Whether history has never been kept in this copy of the database, so
-    /// it may begin here: the `.db/` version control brings when history is
-    /// not versioned. reldir leaves three marks wherever it has worked on a
-    /// database, and each says history was kept there:
+    /// Whether this `.db/` is as version control brought it, and reldir has
+    /// kept no history in it here. reldir leaves these marks wherever it has
+    /// kept history, and any one of them says it was kept here:
     ///
     /// - `.db/transactions/`, made with the history directories when a
-    ///   database is initialized, and only after them when history begins
-    ///   in a clone ([`History::begin`]);
-    /// - anything but empty directories under `.db/objects/` or
-    ///   `.db/history/`: a recorded revision, snapshot or quarantined lineage;
-    /// - a mirror that names a recorded head.
+    ///   database is initialized, and only after them when a checkout is
+    ///   first opened for writing ([`History::begin`]);
+    /// - a mirror that names a recorded head;
+    /// - unless `.db/.gitignore` is the one reldir writes to version history,
+    ///   anything but empty directories under `.db/objects/` or
+    ///   `.db/history/`: a recorded revision, snapshot or quarantined lineage.
     ///
-    /// A `.db/` with none of them never held history, and one with any of them
-    /// whose history is missing has lost it: that is reported, never begun
-    /// again.
-    pub fn never_kept(root: &Path, mirror: &crate::mirror::Mirror) -> Result<bool> {
-        let layout = Layout::new(root);
+    /// A checkout has none of them. It holds of history only what version
+    /// control carried, and git keeps no empty directory, so a history
+    /// directory it lacks held nothing. A `.db/` with any mark whose history
+    /// directory is missing has lost it: that is reported, never begun again.
+    pub fn checked_out(root: &Path, mirror: &crate::mirror::Mirror) -> Result<bool> {
         let transactions = journal::store(root);
         match std::fs::symlink_metadata(&transactions) {
             Ok(_) => return Ok(false),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(DbError::io(&transactions, error)),
         }
+        if mirror.meta("recorded_head")?.is_some() {
+            return Ok(false);
+        }
+        let ignore = root.join(".db/.gitignore");
+        let versioned = match std::fs::read(&ignore) {
+            Ok(bytes) => bytes == crate::db::gitignore(true).as_bytes(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+            Err(error) => return Err(DbError::io(&ignore, error)),
+        };
+        if versioned {
+            return Ok(true);
+        }
+        let layout = Layout::new(root);
         for directory in [layout.objects(), layout.history()] {
             if !holds_only_directories(&directory)? {
                 return Ok(false);
             }
         }
-        Ok(mirror.meta("recorded_head")?.is_none())
+        Ok(true)
     }
 
-    /// Begin keeping history in a copy of the database that never kept it
-    /// ([`History::never_kept`]); the caller holds the writer lock. The history
-    /// directories are made first and `.db/transactions/` last, so a copy
-    /// interrupted midway still shows no mark and is begun again.
+    /// Make a checkout ([`History::checked_out`]) a database reldir keeps
+    /// history in; the caller holds the writer lock. Every history directory
+    /// version control left out is made -- among them a quarantined lineage's
+    /// `heads/`, which is empty when it set aside no head -- and
+    /// `.db/transactions/` last, so a checkout interrupted midway still shows
+    /// no mark and is made whole again.
     pub fn begin(root: &Path) -> Result<()> {
         Self::init(root)?;
+        let quarantine = Layout::new(root).quarantine();
+        for entry in
+            std::fs::read_dir(&quarantine).map_err(|error| DbError::io(&quarantine, error))?
+        {
+            let lineage = entry
+                .map_err(|error| DbError::io(&quarantine, error))?
+                .path();
+            if lineage.join(store::refs::REASON_FILE).is_file() {
+                let heads = lineage.join(store::refs::HEADS_DIR);
+                crate::engine::fs::ensure_dir(&DISK, &heads)
+                    .map_err(|error| DbError::io(&heads, error))?;
+            }
+        }
         let transactions = journal::store(root);
         crate::engine::fs::ensure_dir(&DISK, &transactions)
             .map_err(|error| DbError::io(&transactions, error))
+    }
+
+    /// The filesystem this history is read through.
+    pub fn source(&self) -> &'static dyn Source {
+        self.source
     }
 
     pub fn layout(&self) -> &Layout {
@@ -225,7 +326,7 @@ impl History {
     /// Look again at the heads and packs, after a commit published new ones.
     pub fn refresh(&mut self) -> Result<()> {
         self.store.refresh().map_err(store_error)?;
-        self.heads = Heads::list(&DISK, &self.layout.heads()).map_err(store_error)?;
+        self.heads = Heads::list(self.source, &self.layout.heads()).map_err(store_error)?;
         Ok(())
     }
 

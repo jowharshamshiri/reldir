@@ -322,8 +322,8 @@ pub struct Quarantined {
 }
 
 const STAMP_FORMAT: &str = "%Y%m%dT%H%M%S%.9fZ";
-const REASON_FILE: &str = "reason.json";
-const HEADS_DIR: &str = "heads";
+pub(crate) const REASON_FILE: &str = "reason.json";
+pub(crate) const HEADS_DIR: &str = "heads";
 /// Packs that failed verification, set aside with the lineage that named
 /// them: kept, for whoever investigates, and out of the live store.
 const PACKS_DIR: &str = "packs";
