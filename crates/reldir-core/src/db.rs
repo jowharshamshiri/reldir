@@ -443,6 +443,11 @@ impl Database {
                 if rebuilt {
                     events.push(Event::MirrorRebuilt);
                 }
+                // A clone whose history is not versioned keeps it from here:
+                // the state it is observed in is its first revision.
+                if History::never_kept(&root, &mirror)? {
+                    History::begin(&root)?;
+                }
                 (mirror, Box::new(Disk))
             }
             None => (
@@ -749,7 +754,7 @@ impl Database {
     /// Record the observed state when it is valid and history does not have
     /// it; with read access, say that it was not recorded.
     fn adopt(&mut self, origin: Origin) -> Result<()> {
-        if matches!(self.head, Head::Degraded(_)) || self.history.is_none() {
+        if matches!(self.head, Head::Degraded(_)) {
             return Ok(());
         }
         let (delta, summary) = history::pending(&self.catalog)?;
@@ -1588,16 +1593,30 @@ impl Database {
     /// revision says where.
     pub fn begin_new_lineage(&mut self, reason: &str) -> Result<RevisionName> {
         let _lock = self.writer_lock()?;
-        let degraded = matches!(self.head, Head::Degraded(_));
-        self.verdict
-            .errors
-            .retain(|diagnostic| !degraded || diagnostic.code != Code::INTERNAL_METADATA_CORRUPT);
+        // What history could not be read for is what a new lineage sets
+        // aside: history that fails its hashes, or a part of it that is gone.
+        let unreadable = match &self.head {
+            Head::Degraded(error) => Some(error.diagnostic.clone()),
+            _ => None,
+        };
+        self.verdict.errors.retain(|diagnostic| match &unreadable {
+            Some(unreadable) => {
+                diagnostic.code != Code::INTERNAL_METADATA_CORRUPT
+                    && !(diagnostic.code == unreadable.code
+                        && diagnostic.message == unreadable.message
+                        && diagnostic.path == unreadable.path)
+            }
+            None => true,
+        });
         if !self.verdict.errors.is_empty() {
             return Err(DbError::from_diag(self.verdict.errors[0].clone())
                 .with_related(self.verdict.errors[1..].to_vec())
                 .with_help("history can begin only from a valid state; repair the rows first with `reldir doctor`"));
         }
         let layout = crate::store::Layout::new(&self.root);
+        // A history directory that is gone is made again, empty, so the new
+        // lineage has somewhere to be kept.
+        History::init(&self.root)?;
         // A pack that fails verification goes aside with the heads: out of
         // the live store, so nothing reads it again, and kept, so nothing is
         // lost. The new lineage writes fresh copies of all it names.
@@ -1727,11 +1746,19 @@ pub struct GarbageReport {
 }
 
 /// Open history and judge its heads, without failing the open: history that
-/// cannot be read is a fault reported with everything else.
+/// cannot be read is a fault reported with everything else. A copy that never
+/// kept history, read without the writer lock, has none yet: nothing is
+/// recorded until a command that may write begins it.
 fn load_history(root: &Path, catalog: &Catalog) -> (Option<History>, Head) {
     let history = match History::open(root) {
         Ok(history) => history,
-        Err(error) => return (None, Head::Degraded(Box::new(error))),
+        Err(error) => {
+            return match History::never_kept(root, &catalog.mirror) {
+                Ok(true) => (None, Head::Empty),
+                Ok(false) => (None, Head::Degraded(Box::new(error))),
+                Err(judging) => (None, Head::Degraded(Box::new(judging))),
+            };
+        }
     };
     if let Err(error) = history.verify_heads() {
         return (Some(history), Head::Degraded(Box::new(error)));

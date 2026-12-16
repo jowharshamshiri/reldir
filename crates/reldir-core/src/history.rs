@@ -166,6 +166,48 @@ impl History {
         Layout::new(root).init(&DISK).map_err(store_error)
     }
 
+    /// Whether history has never been kept in this copy of the database, so
+    /// it may begin here: the `.db/` version control brings when history is
+    /// not versioned. reldir leaves three marks wherever it has worked on a
+    /// database, and each says history was kept there:
+    ///
+    /// - `.db/transactions/`, made with the history directories when a
+    ///   database is initialized, and only after them when history begins
+    ///   in a clone ([`History::begin`]);
+    /// - anything but empty directories under `.db/objects/` or
+    ///   `.db/history/`: a recorded revision, snapshot or quarantined lineage;
+    /// - a mirror that names a recorded head.
+    ///
+    /// A `.db/` with none of them never held history, and one with any of them
+    /// whose history is missing has lost it: that is reported, never begun
+    /// again.
+    pub fn never_kept(root: &Path, mirror: &crate::mirror::Mirror) -> Result<bool> {
+        let layout = Layout::new(root);
+        let transactions = journal::store(root);
+        match std::fs::symlink_metadata(&transactions) {
+            Ok(_) => return Ok(false),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(DbError::io(&transactions, error)),
+        }
+        for directory in [layout.objects(), layout.history()] {
+            if !holds_only_directories(&directory)? {
+                return Ok(false);
+            }
+        }
+        Ok(mirror.meta("recorded_head")?.is_none())
+    }
+
+    /// Begin keeping history in a copy of the database that never kept it
+    /// ([`History::never_kept`]); the caller holds the writer lock. The history
+    /// directories are made first and `.db/transactions/` last, so a copy
+    /// interrupted midway still shows no mark and is begun again.
+    pub fn begin(root: &Path) -> Result<()> {
+        Self::init(root)?;
+        let transactions = journal::store(root);
+        crate::engine::fs::ensure_dir(&DISK, &transactions)
+            .map_err(|error| DbError::io(&transactions, error))
+    }
+
     pub fn layout(&self) -> &Layout {
         &self.layout
     }
@@ -746,6 +788,27 @@ pub struct RecordedEntry {
     /// schema lives) or `row`.
     pub kind: String,
     pub hash: String,
+}
+
+/// Whether `path` holds nothing but directories, at any depth, or does not
+/// exist. Anything else -- a file, a link, a special file, or `path` itself not
+/// being a directory -- is something history was kept in.
+fn holds_only_directories(path: &Path) -> Result<bool> {
+    let metadata = match std::fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(true),
+        Err(error) => return Err(DbError::io(path, error)),
+    };
+    if !metadata.file_type().is_dir() {
+        return Ok(false);
+    }
+    for entry in std::fs::read_dir(path).map_err(|error| DbError::io(path, error))? {
+        let entry = entry.map_err(|error| DbError::io(path, error))?;
+        if !holds_only_directories(&entry.path())? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// The hash `.db/format` contributes to a state: of its trimmed text.

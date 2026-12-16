@@ -482,6 +482,110 @@ fn test3013_unlabelled_metadata_is_rebuilt_only_when_nothing_is_lost() {
     ok(root, &["--rebuild-metadata", "status"]);
 }
 
+#[test]
+fn test3014_a_git_clone_keeps_history_from_its_first_command_and_lost_history_is_refused() {
+    let origin = blog();
+    let source = origin.path();
+    ok(source, &["status"]);
+    git_ok(source, &["init", "-q"]);
+    git_ok(source, &["add", "-A"]);
+    git_ok(source, &["commit", "-q", "-m", "rows"]);
+    let clones = tempfile::tempdir().unwrap();
+    let clone = |name: &str| -> PathBuf {
+        git_ok(
+            clones.path(),
+            &["clone", "-q", source.to_str().unwrap(), name],
+        );
+        let root = clones.path().join(name);
+        for kept in ["objects", "history", "transactions", "mirror.sqlite"] {
+            assert!(
+                !root.join(".db").join(kept).exists(),
+                ".db/{kept} is not versioned, so a clone has none"
+            );
+        }
+        root
+    };
+
+    let reader = clone("reader");
+    let before = everything(&reader);
+    let (unrecorded, exit) = run(&reader, &["--readonly", "check"]);
+    assert_eq!(exit, 0, "{unrecorded:#}");
+    assert_eq!(unrecorded["data"]["state"], "VALID_UNRECORDED");
+    assert_eq!(
+        everything(&reader),
+        before,
+        "a read-only read writes nothing"
+    );
+    assert!(!reader.join(".db/objects").exists() && !reader.join(".db/history").exists());
+    let read = ok(&reader, &["sql", "SELECT count(*) AS n FROM posts"]);
+    assert_eq!(read["records"][0]["row"]["n"], 2);
+    assert!(reader.join(".db/mirror.sqlite").exists());
+    let log = ok(&reader, &["log"]);
+    assert_eq!(log["records"].as_array().unwrap().len(), 1, "{log:#}");
+    assert_eq!(log["records"][0]["origin"], "external");
+    assert_eq!(ok(&reader, &["check", "--deep"])["data"]["valid"], true);
+
+    let writer = clone("writer");
+    ok(&writer, &["insert", "users", r#"{"id":"cy","name":"Cy"}"#]);
+    let log = ok(&writer, &["log"]);
+    let origins: Vec<&str> = log["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|record| record["origin"].as_str().unwrap())
+        .collect();
+    assert_eq!(origins, ["user", "external"], "{log:#}");
+
+    // Opening records the clone's first revision; the new lineage follows it.
+    let recovering = clone("recovering");
+    let begun = ok(
+        &recovering,
+        &["--allow-destructive", "recover", "--history", "new-lineage"],
+    );
+    assert_eq!(begun["data"]["revision"]["seq"], 2, "{begun:#}");
+    assert_eq!(ok(&recovering, &["check", "--deep"])["data"]["valid"], true);
+
+    // History that was kept and is gone is refused by name, whatever else of
+    // the database went with it, and begins again only when asked.
+    fs::remove_dir_all(source.join(".db/history")).unwrap();
+    let (lost, exit) = run(source, &["sql", "SELECT count(*) AS n FROM posts"]);
+    assert_eq!(exit, 6, "{lost:#}");
+    assert!(
+        lost["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains(".db/history"),
+        "{lost:#}"
+    );
+    for part in ["mirror.sqlite", "mirror.sqlite-wal", "mirror.sqlite-shm"] {
+        let path = source.join(".db").join(part);
+        if path.exists() {
+            fs::remove_file(path).unwrap();
+        }
+    }
+    let (lost, exit) = run(source, &["insert", "tags", r#"{"id":"sets"}"#]);
+    assert_eq!(exit, 6, "{lost:#}");
+    assert!(
+        lost["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains(".db/history"),
+        "{lost:#}"
+    );
+    assert!(!source.join(".db/history").exists());
+    let answered = ok(
+        source,
+        &["--allow-invalid", "sql", "SELECT count(*) AS n FROM posts"],
+    );
+    assert_eq!(answered["records"][0]["row"]["n"], 2);
+    let begun = ok(
+        source,
+        &["--allow-destructive", "recover", "--history", "new-lineage"],
+    );
+    assert_eq!(begun["data"]["revision"]["seq"], 1, "{begun:#}");
+    assert_eq!(ok(source, &["check", "--deep"])["data"]["valid"], true);
+}
+
 // ---------------------------------------------------------------------------
 // Validation: the whole of JSON Schema, and what it cannot say
 

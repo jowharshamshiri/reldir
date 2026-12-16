@@ -110,8 +110,9 @@ The next command rebuilds it from the files. Nothing is lost.
 ## When history does not verify
 
 `INTERNAL_METADATA_CORRUPT` at `.db/objects` or `.db/history` means recorded
-history fails its hashes. Rows can still be read, but no change is recorded
-until history is repaired.
+history fails its hashes; `IO_ERROR` there means part of it is gone. Rows can
+still be read with `--allow-invalid`, but no change is made until history is
+repaired.
 
 - **If you have a backup** of the database, restore `.db/objects/` and
   `.db/history/` from it, and run `reldir check --deep`.

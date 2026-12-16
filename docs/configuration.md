@@ -229,7 +229,15 @@ versions three things:
 The mirror, the cache, history, snapshots and transaction staging are ignored.
 They are derived, belong to one clone, or exist only briefly. After a
 `git clone`, the first command reads every row, builds the mirror and records
-the first revision.
+the first revision. A `--readonly` command writes nothing, so until then the
+clone reads as `VALID_UNRECORDED`.
+
+A clone is told from a database that lost its history by what reldir leaves
+wherever it has kept history: `.db/transactions/`, any file under
+`.db/objects/` or `.db/history/`, and a mirror that names a recorded revision.
+A `.db/` with none of them begins its history; one with any of them and its
+history gone is refused, naming what is missing, and begins a new history only
+when asked ([When history does not verify](recover.md#when-history-does-not-verify)).
 
 `reldir init --track-provenance` versions history as well: `objects/pack/`,
 `history/heads/`, `history/refs/` and `history/quarantine/`. Packs and heads
