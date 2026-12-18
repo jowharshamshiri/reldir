@@ -1,0 +1,13 @@
+{
+  "name": "reldir",
+  "alias": "reldir",
+  "templates_root": ".",
+  "version": {
+    "major": 1,
+    "file": "version.txt",
+    "detect_manifests": true,
+    "manifests": [
+      "crates/reldir-node/package.json"
+    ]
+  }
+}

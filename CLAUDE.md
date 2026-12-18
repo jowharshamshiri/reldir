@@ -13,6 +13,12 @@ A folder of JSON that other programs read has a contract nobody wrote down: its 
 
 Every change to inference, the SQL write path, referential actions or row rendering keeps this promise.
 
+## Versioning
+
+- reldir's version is computed at every commit, never set by hand. wsb's pre-commit hook (`wsb init` installs it, in a fresh clone too) writes the commit's MAJOR.MINOR.PATCH into `version.txt`, `Cargo.toml`, `crates/reldir-node/package.json` and the lockfiles that record them.
+- The major, 1, is declared in `.wsb/repo.json`: it is the compatibility promise of `docs/stability.md`, and raising it is the owner's decision.
+- Change `Cargo.toml.wstemplate`, never `Cargo.toml`: the hook renders the template over it, stamping the workspace's version and the exact `reldir-core` requirement.
+
 ## Documentation
 
 - `docs/` follows Diátaxis: one tutorial, how-to guides titled "How to …", reference, and explanation. Each page keeps to one mode and links to the others; `docs/index.md` lists them by mode.
