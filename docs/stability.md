@@ -4,9 +4,12 @@ title: Stability
 
 # Stability
 
-reldir follows [semantic versioning](https://semver.org/). From 1.0, what a
-program, a script or another tool may rely on changes only in a major
-release; a minor release adds to it; a patch release fixes it.
+reldir's version is MAJOR.MINOR.PATCH, ordered as
+[semantic versioning](https://semver.org/) orders versions. The major is a
+promise: from 1.0, what a program, a script or another tool may rely on
+changes only with a new major. Every change to reldir raises the rest: the
+minor counts its commits, and the patch the files they changed since the
+last release. `reldir --version` names the version of the running program.
 
 ## What is governed
 
@@ -30,9 +33,8 @@ release; a minor release adds to it; a patch release fixes it.
   release may add them. Text written for a person (table output, help,
   messages) is not governed: programs read the machine protocol.
 - **The libraries.** The public API of `reldir-core`, the Python package
-  `reldir` and the Node package `@reldir/reldir` follow semantic
-  versioning. `cargo-semver-checks` holds `reldir-core` to it on every
-  change.
+  `reldir` and the Node package `@reldir/reldir` is kept within a major, as
+  the command line is: a new version may add to it.
 
 ## Settings
 

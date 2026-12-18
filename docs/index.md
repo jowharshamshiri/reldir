@@ -81,7 +81,7 @@ error[FOREIGN_KEY_VIOLATION]: deleting users/ada.json refused: posts/p1.json sti
 | [Configuration]({{ site.baseurl }}/configuration) | `.db/config` |
 | [Storage format]({{ site.baseurl }}/format) | what is on disk, byte for byte |
 | [Python]({{ site.baseurl }}/python), [Node.js]({{ site.baseurl }}/node), [Rust]({{ site.baseurl }}/rust) | the libraries |
-| [Stability]({{ site.baseurl }}/stability) | what semantic versioning covers |
+| [Stability]({{ site.baseurl }}/stability) | what the version promises |
 
 ## Explanation
 
