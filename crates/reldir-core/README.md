@@ -1,6 +1,6 @@
 # reldir-core
 
-The engine of [reldir](https://jowharshamshiri.github.io/reldir/): a folder of
+The engine of [reldir](https://docs.bahramj.com/reldir/): a folder of
 JSON files governed as a relational database. Each table is a directory, each
 row a JSON file, each table's rules a JSON Schema. The engine validates every
 row and reference, answers SQL over the rows, and writes every change as one
@@ -22,7 +22,7 @@ db.transaction(|tx| {
 
 The `reldir` crate is the command line, shell and MCP server built on it; the
 Python and Node packages embed it in-process. See the
-[Rust API guide](https://jowharshamshiri.github.io/reldir/rust) and the
+[Rust API guide](https://docs.bahramj.com/reldir/rust/) and the
 crate documentation.
 
 Licensed under MIT.

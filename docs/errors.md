@@ -12,6 +12,7 @@ generated from the one registry the binary itself uses.
 ## Exit statuses
 
 <!-- generated:exits -->
+
 | Status | Meaning |
 |---|---|
 | `0` | success; for `check`, a valid database |
@@ -29,6 +30,7 @@ generated from the one registry the binary itself uses.
 | `12` | the change is committed and visible, but finishing it on disk failed; recovery completes it -- do not retry the change |
 | `13` | whether the change committed cannot be known; inspect the database before retrying |
 | `70` | reldir itself failed; please report it |
+
 <!-- end:exits -->
 
 When a command meets several faults at once, the most severe decides its
@@ -46,6 +48,7 @@ every change an `--idempotency-key`, which makes a retry safe whatever happened.
 ## Codes
 
 <!-- generated:codes -->
+
 ### Finding and opening a database
 
 | Code | Exit | Meaning |
@@ -239,4 +242,5 @@ every change an `--idempotency-key`, which makes a retry safe whatever happened.
 | Code | Exit | Meaning |
 |---|---|---|
 | <a id="internal_error"></a>`INTERNAL_ERROR` | `70` | reldir failed; the message says what it was doing |
+
 <!-- end:codes -->

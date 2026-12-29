@@ -355,8 +355,10 @@ fn test4002_the_error_reference_is_the_code_registry() {
     let mut text = fs::read_to_string(&path).unwrap();
     let mut stale = vec![];
     for (name, expected) in error_reference() {
-        let begin = format!("<!-- generated:{name} -->\n");
-        let end = format!("<!-- end:{name} -->");
+        // A blank line keeps each marker apart from the table beside it, which
+        // the site would otherwise show as text.
+        let begin = format!("<!-- generated:{name} -->\n\n");
+        let end = format!("\n<!-- end:{name} -->");
         let start = text
             .find(&begin)
             .unwrap_or_else(|| panic!("docs/errors.md has no {begin:?} marker"))

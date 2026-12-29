@@ -9,9 +9,9 @@ references between rows, SQL, changes that are validated before a byte is
 written, and a verified history -- and never writes a file outside the shape
 the programs reading it rely on.
 
-**[Documentation](https://jowharshamshiri.github.io/reldir/)** ·
-[Getting started](https://jowharshamshiri.github.io/reldir/getting-started) ·
-[Concepts](https://jowharshamshiri.github.io/reldir/concepts)
+**[Documentation](https://docs.bahramj.com/reldir/)** ·
+[Getting started](https://docs.bahramj.com/reldir/getting-started/) ·
+[Concepts](https://docs.bahramj.com/reldir/concepts/)
 
 ```console
 $ reldir sql 'SELECT u.name, p.title FROM users u JOIN posts p ON p.user_id = u.id ORDER BY u.name'
@@ -58,7 +58,7 @@ pip install ./crates/reldir-py                # the Python library, with the com
 ```
 
 The Node.js and Rust libraries, and what each needs, are in
-[How to install reldir](https://jowharshamshiri.github.io/reldir/install).
+[How to install reldir](https://docs.bahramj.com/reldir/install/).
 
 ## Try it
 

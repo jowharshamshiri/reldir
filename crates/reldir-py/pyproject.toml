@@ -22,8 +22,8 @@ classifiers = [
 dynamic = ["version"]
 
 [project.urls]
-Homepage = "https://jowharshamshiri.github.io/reldir/"
-Documentation = "https://jowharshamshiri.github.io/reldir/python"
+Homepage = "https://docs.bahramj.com/reldir/"
+Documentation = "https://docs.bahramj.com/reldir/python/"
 Repository = "https://github.com/jowharshamshiri/reldir"
 
 [project.scripts]

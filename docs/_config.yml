@@ -1,16 +1,33 @@
-# GitHub Pages configuration.
-#
-# Pages is configured to serve the /docs folder on the default branch.
+# The site https://docs.bahramj.com/reldir/, built from this folder by Jekyll with the gems
+# Gemfile.lock names.
 
 title: reldir
 description: A relational database that lives in a directory of JSON files.
 theme: jekyll-theme-primer
-
-# Pages serves this as a project site under /reldir/, and `permalink: pretty`
-# gives every page a directory URL (/reldir/cli/). A bare relative link like
-# [CLI reference](cli) therefore resolves against that directory and 404s at
-# /reldir/getting-started/cli. Declaring the base path lets every cross-link be
-# written {{ site.baseurl }}/cli, which is correct from any page.
-url: https://jowharshamshiri.github.io
+url: https://docs.bahramj.com
 baseurl: /reldir
+
+# Every page has a directory URL (/reldir/cli/), so a bare relative link like
+# [CLI reference](cli) resolves against the page's own directory and finds
+# nothing. Every cross-link is written {{ site.baseurl }}/cli, which is correct
+# from any page.
 permalink: pretty
+
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+
+# The theme imports its styles the way Sass is retiring.
+sass:
+  quiet_deps: true
+  silence_deprecations: ["import"]

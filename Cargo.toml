@@ -9,17 +9,17 @@ members = ["crates/reldir-core", "crates/reldir", "crates/reldir-py", "crates/re
 default-members = ["crates/reldir-core", "crates/reldir"]
 
 [workspace.package]
-version = "1.109.1710"
+version = "1.110.1722"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
 repository = "https://github.com/jowharshamshiri/reldir"
-homepage = "https://jowharshamshiri.github.io/reldir/"
-documentation = "https://jowharshamshiri.github.io/reldir/"
+homepage = "https://docs.bahramj.com/reldir/"
+documentation = "https://docs.bahramj.com/reldir/"
 keywords = ["database", "json", "sql", "filesystem", "schema"]
 
 [workspace.dependencies]
-reldir-core = { path = "crates/reldir-core", version = "=1.109.1710" }
+reldir-core = { path = "crates/reldir-core", version = "=1.110.1722" }
 base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4.5", features = ["derive", "env"] }

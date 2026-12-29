@@ -15,4 +15,4 @@ with reldir.connect("data") as db:          # commits on success, rolls back on 
 
 Every change is validated against the tables' schemas and references before a
 file is written, and a transaction is committed as one change or not at all.
-See https://jowharshamshiri.github.io/reldir/python for the whole interface.
+See https://docs.bahramj.com/reldir/python/ for the whole interface.

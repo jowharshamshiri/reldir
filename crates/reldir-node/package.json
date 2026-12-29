@@ -1,10 +1,10 @@
 {
   "name": "@reldir/reldir",
-  "version": "1.109.1710",
+  "version": "1.110.1722",
   "description": "A folder of JSON files as a relational database: the reldir engine in-process for Node.js",
   "license": "MIT",
   "repository": "https://github.com/jowharshamshiri/reldir",
-  "homepage": "https://jowharshamshiri.github.io/reldir/node",
+  "homepage": "https://docs.bahramj.com/reldir/node/",
   "keywords": [
     "database",
     "json",

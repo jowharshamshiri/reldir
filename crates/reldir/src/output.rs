@@ -913,10 +913,10 @@ pub fn sarif(diagnostics: &[Diagnostic]) -> Value {
             "tool": { "driver": {
                 "name": "reldir",
                 "version": reldir_core::VERSION,
-                "informationUri": "https://jowharshamshiri.github.io/reldir/",
+                "informationUri": "https://docs.bahramj.com/reldir/",
                 "rules": rules.iter().map(|code| json!({
                     "id": code,
-                    "helpUri": format!("https://jowharshamshiri.github.io/reldir/errors#{}", code.as_str().to_lowercase()),
+                    "helpUri": format!("https://docs.bahramj.com/reldir/errors/#{}", code.as_str().to_lowercase()),
                 })).collect::<Vec<_>>(),
             }},
             "results": results,

@@ -246,4 +246,4 @@ recorded revision, and, unless `.db/.gitignore` is the one
 `--track-provenance` writes, any file under `.db/objects/` or `.db/history/`.
 A `.db/` with none of them is a clone; one with any of them and part of its
 history gone is refused, naming what is missing, and begins a new history only
-when asked ([When history does not verify](recover.md#when-history-does-not-verify)).
+when asked ([When history does not verify]({{ site.baseurl }}/recover#when-history-does-not-verify)).
